@@ -83,79 +83,66 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + mounted + methods) to <script setup>.
+import { ref, onMounted } from 'vue'
 import { getServices, searchServices } from '../api/api'
 import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
 
-export default {
-  data() {
-    return {
-      //variable to hold the services for the organization
-      services: null,
-      // Parameters for search to occur
-      searchBy: null,
-      name: null,
-      description: null,
-      // variable stores the ID of the row that the mouse is currently hovering over (to highlight the row red)
-      hoverId: null,
-    }
-  },
-  mounted() {
-    // when component is mounted, load the data
-    this.loadData();
-  },
-  methods: {
-    // method called when component is mounted
-    async loadData() {
-      // Resets all the variables
-      this.searchBy = ''
-      this.name = ''
-      this.description = ''
+// F1: data() fields -> ref()
+// services for the organization
+const services = ref([])
+// Parameters for search to occur
+const searchBy = ref('')
+const name = ref('')
+const description = ref('')
+// ID of the row the mouse is hovering over (to highlight the row)
+const hoverId = ref(null)
 
-      // get list of services
-      try {
-        const response = await getServices();
-        this.services = response;
-      } catch (error) {
-        toast.error(error)
-      }
-    },
+// Loads all services and resets the search fields (also used by Clear Search)
+async function loadData() {
+  searchBy.value = ''
+  name.value = ''
+  description.value = ''
 
-    // method called when user searches for a service
-    async handleSubmitForm() {
-      // if user searches by service name
-      if (this.searchBy === 'Service Name') {
-        if (this.name) {
-          try {
-            const query = {
-              searchBy: 'name',
-              name: this.name
-            }
-            const response = await searchServices(query)
-            this.services = response;
-          } catch (error) {
-            toast.error(error)
-          }
-        }
-        // if user searches by service description
-      } else if (this.searchBy === 'Service Description') {
-        if (this.description) {
-          try {
-            const query = {
-              searchBy: 'description',
-              description: this.description
-            }
-            const response = await searchServices(query)
-            this.services = response;
-          } catch (error) {
-            toast.error('Error searching services:', error)
-          }
-        }
-      }
-    },
-  },
+  try {
+    services.value = await getServices()
+  } catch (error) {
+    toast.error(error?.message || 'Unable to load services')
+  }
 }
+
+// Called when the user searches for a service
+async function handleSubmitForm() {
+  // search by service name
+  if (searchBy.value === 'Service Name') {
+    if (name.value) {
+      try {
+        services.value = await searchServices({ searchBy: 'name', name: name.value })
+      } catch (error) {
+        toast.error(error?.message || 'Error searching services')
+      }
+    }
+    // search by service description
+  } else if (searchBy.value === 'Service Description') {
+    if (description.value) {
+      try {
+        services.value = await searchServices({
+          searchBy: 'description',
+          description: description.value
+        })
+      } catch (error) {
+        toast.error(error?.message || 'Error searching services')
+      }
+    }
+  }
+}
+
+// F1: mounted() -> onMounted()
+onMounted(() => {
+  loadData()
+})
 </script>
