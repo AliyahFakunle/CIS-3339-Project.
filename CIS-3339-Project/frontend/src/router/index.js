@@ -47,7 +47,9 @@ const routes = [
     path: '/eventdetails/:id',
     name: 'eventdetails',
     meta: { requiresAuth: true },
-    component: () => import('../views/eventdetails.vue')
+    // F1: fixed file name casing (file is eventDetails.vue). The old path only worked on
+    // case-insensitive systems like Windows/macOS and fails on Linux build servers.
+    component: () => import('../views/eventDetails.vue')
   },
   {
     path: '/serviceform',
