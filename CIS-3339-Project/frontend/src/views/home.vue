@@ -124,109 +124,91 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (components + data + mounted + methods) to <script setup>.
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import AttendanceChart from '../components/barChart.vue'
 import ZipChart from '../components/donutZipChart.vue'
 import { getAttendance, getClientsByZipCode } from '../api/api'
 
-export default {
-  components: {
-    AttendanceChart,
-    ZipChart,
-  },
-  data() {
-    return {
-      recentEvents: [],
-      zips: [],
-      labels: [],
-      chartData: [],
-      zipLabels: [],
-      zipChartData: [],
-      loading: false,
-      error: null,
-      zipLoading: false,
-      zipError: null
-    }
-  },
-  mounted() {
-    this.getAttendanceData()
-    this.getZipData()
-  },
-  methods: {
-    async getAttendanceData() {
-      try {
-        this.error = null
-        this.loading = true
-        
-        const attendance = await getAttendance();
-        this.recentEvents = attendance;
-        this.labels = attendance.map(
-          (item) => `${item.name} (${this.formatDate(item.date)})`
-        )
-        this.chartData = attendance.map((item) => item.attendees.length)
-      } catch (err) {
-        if (err.response) {
-          // client received an error response (5xx, 4xx)
-          this.error = {
-            title: 'Server Response',
-            message: err.message
-          }
-        } else if (err.request) {
-          // client never received a response, or request never left
-          this.error = {
-            title: 'Unable to Reach Server',
-            message: err.message
-          }
-        } else {
-          // There's probably an error in your code
-          this.error = {
-            title: 'Application Error',
-            message: err.message
-          }
-        }
-      }
-      this.loading = false
-    },
-    async getZipData() {
-      try {
-        this.zipError = null
-        this.zipLoading = true
-        
-        const zipdata = await getClientsByZipCode();
-        this.zips = zipdata;
-        this.zipLabels = zipdata.map((item) => item._id)
-        this.zipChartData = zipdata.map((item) => item.count)
-      } catch (err) {
-        if (err.response) {
-          // client received an error response (5xx, 4xx)
-          this.zipError = {
-            title: 'Server Response',
-            message: err.message
-          }
-        } else if (err.request) {
-          // client never received a response, or request never left
-          this.zipError = {
-            title: 'Unable to Reach Server',
-            message: err.message
-          }
-        } else {
-          // There's probably an error in your code
-          this.zipError = {
-            title: 'Application Error',
-            message: err.message
-          }
-        }
-      }
-      this.zipLoading = false
-    },
-    // method called to format the event date
-    formatDate(date) {
-      const isoDate = new Date(date);
-      const year = isoDate.getUTCFullYear();
-      const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0');
-      const day = String(isoDate.getUTCDate()).padStart(2, '0');
-      return `${month}/${day}/${year}`;
-    },
+// F1: components option removed. Imported components are available in the template automatically.
+
+// F1: this.$router -> useRouter()
+const router = useRouter()
+
+// F1: data() fields -> ref()
+const recentEvents = ref([])
+const zips = ref([])
+const labels = ref([])
+const chartData = ref([])
+const zipLabels = ref([])
+const zipChartData = ref([])
+const loading = ref(false)
+const error = ref(null)
+const zipLoading = ref(false)
+const zipError = ref(null)
+
+// Builds a readable error object (same logic as before, shared by both loaders)
+function buildError(err) {
+  if (err.response) {
+    // client received an error response (5xx, 4xx)
+    return { title: 'Server Response', message: err.message }
+  } else if (err.request) {
+    // client never received a response, or request never left
+    return { title: 'Unable to Reach Server', message: err.message }
   }
+  // There's probably an error in the code
+  return { title: 'Application Error', message: err.message }
 }
+
+// method called to format the event date
+function formatDate(date) {
+  const isoDate = new Date(date)
+  const year = isoDate.getUTCFullYear()
+  const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(isoDate.getUTCDate()).padStart(2, '0')
+  return `${month}/${day}/${year}`
+}
+
+// F1: the template called editEvent() but the method never existed, which caused a
+// console error when a row was clicked. It now opens the event details page.
+function editEvent(id) {
+  router.push({ name: 'eventdetails', params: { id } })
+}
+
+// methods -> plain functions
+async function getAttendanceData() {
+  try {
+    error.value = null
+    loading.value = true
+    const attendance = await getAttendance()
+    recentEvents.value = attendance
+    labels.value = attendance.map((item) => `${item.name} (${formatDate(item.date)})`)
+    chartData.value = attendance.map((item) => item.attendees.length)
+  } catch (err) {
+    error.value = buildError(err)
+  }
+  loading.value = false
+}
+
+async function getZipData() {
+  try {
+    zipError.value = null
+    zipLoading.value = true
+    const zipdata = await getClientsByZipCode()
+    zips.value = zipdata
+    zipLabels.value = zipdata.map((item) => item._id)
+    zipChartData.value = zipdata.map((item) => item.count)
+  } catch (err) {
+    zipError.value = buildError(err)
+  }
+  zipLoading.value = false
+}
+
+// F1: mounted() -> onMounted()
+onMounted(() => {
+  getAttendanceData()
+  getZipData()
+})
 </script>
