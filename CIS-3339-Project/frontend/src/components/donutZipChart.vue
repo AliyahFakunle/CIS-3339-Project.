@@ -4,45 +4,60 @@
   </div>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (props + mounted) to <script setup>.
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { Chart, registerables } from 'chart.js'
+
 Chart.register(...registerables)
-//define props (label and chartData)
-export default {
-  props: {
-    label: {
-      type: Array
+
+// F1: props option -> defineProps() (label and chartData)
+const props = defineProps({
+  label: {
+    type: Array,
+    default: () => []
+  },
+  chartData: {
+    type: Array,
+    default: () => []
+  }
+})
+
+// F1: this.$refs.zipChart -> template ref
+const zipChart = ref(null)
+let chartInstance = null
+
+// F1: mounted() -> onMounted(). Uses the props to load the chart's values.
+onMounted(() => {
+  chartInstance = new Chart(zipChart.value, {
+    type: 'doughnut',
+    data: {
+      labels: props.label,
+      datasets: [
+        {
+          borderWidth: 1,
+          data: props.chartData
+        }
+      ]
     },
-    chartData: {
-      type: Array
-    }
-  },
-  async mounted() { //uses the data to load the chart's values
-    await new Chart(this.$refs.zipChart, {
-      type: 'doughnut',
-      data: {
-        labels: this.label,
-        datasets: [
-          {
-            borderWidth: 1,
-            data: this.chartData // Update this line
-          }
-        ]
-      },
-      options: {
-        plugins: {
-          legend: {
-            display: false
-          },
-          title: {
-            display: true,
-            text: 'Clients by Zip Code'
-          }
+    options: {
+      plugins: {
+        legend: {
+          display: false
         },
-        responsive: true,
-        maintainAspectRatio: true
-      }
-    })
-  },
-}
+        title: {
+          display: true,
+          text: 'Clients by Zip Code'
+        }
+      },
+      responsive: true,
+      maintainAspectRatio: true
+    }
+  })
+})
+
+// F1: clean up the chart when the component is removed
+onBeforeUnmount(() => {
+  if (chartInstance) chartInstance.destroy()
+})
 </script>
