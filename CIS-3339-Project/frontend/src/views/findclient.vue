@@ -95,81 +95,72 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + mounted + methods) to <script setup>.
+import { ref, onMounted } from 'vue'
 import { getClients, searchClients } from '../api/api'
 import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
 
-export default {
-  data() {
-    return {
-      //variable to store all clients and their information for the organization
-      clients: null,
-      // Parameters for search to occur
-      searchBy: '',
-      firstName: '',
-      lastName: '',
-      phoneNumber: '',
-      // variable stores the ID of the row that the mouse is currently hovering over (to highlight the row red)
-      hoverId: null,
-    }
-  },
-  mounted() {
-    // when component is mounted, load the data -
-    this.loadData()
-  },
-  methods: {
-    // method called when component is mounted
-    async loadData() {
-      // Resets all the variables
-      this.searchBy = ''
-      this.firstName = ''
-      this.lastName = ''
-      this.phoneNumber = ''
+// F1: data() fields -> ref()
+// all clients and their information for the organization
+const clients = ref([])
+// Parameters for search to occur
+const searchBy = ref('')
+const firstName = ref('')
+const lastName = ref('')
+const phoneNumber = ref('')
+// ID of the row the mouse is hovering over (to highlight the row)
+const hoverId = ref(null)
 
-      // get list of clients
-      try {
-        const response = await getClients();
-        this.clients = response;
-      } catch (error) {
-        toast.error(error)
-      }
-    },
-    // method called when user searches for clients
-    async handleSubmitForm() {
-      // if user searched by client name
-      if (this.searchBy === 'Client Name') {
-        if (this.firstName || this.lastName) {
-          try {
-            const query = {
-              searchBy: 'name',
-              firstName: this.firstName,
-              lastName: this.lastName,
-            }
-            const response = await searchClients(query)
-            this.clients = response;
-          } catch (error) {
-            toast.error(error)
-          }
-        }
-        // if user searches by client phone number
-      } else if (this.searchBy === 'Client Number') {
-        if (this.phoneNumber) {
-          try {
-            const query = {
-              searchBy: 'number',
-              phoneNumber: this.phoneNumber
-            }
-            const response = await searchClients(query)
-            this.clients = response;
-          } catch (error) {
-            toast.error(error)
-          }
-        }
-      }
-    },
-  },
+// Loads all clients and resets the search fields (also used by Clear Search)
+async function loadData() {
+  searchBy.value = ''
+  firstName.value = ''
+  lastName.value = ''
+  phoneNumber.value = ''
+
+  try {
+    clients.value = await getClients()
+  } catch (error) {
+    toast.error(error?.message || 'Unable to load clients')
+  }
 }
+
+// Called when the user searches for clients
+async function handleSubmitForm() {
+  // search by client name
+  if (searchBy.value === 'Client Name') {
+    if (firstName.value || lastName.value) {
+      try {
+        clients.value = await searchClients({
+          searchBy: 'name',
+          firstName: firstName.value,
+          lastName: lastName.value
+        })
+      } catch (error) {
+        toast.error(error?.message || 'Error searching clients')
+      }
+    }
+    // search by client phone number
+  } else if (searchBy.value === 'Client Number') {
+    if (phoneNumber.value) {
+      try {
+        clients.value = await searchClients({
+          searchBy: 'number',
+          phoneNumber: phoneNumber.value
+        })
+      } catch (error) {
+        toast.error(error?.message || 'Error searching clients')
+      }
+    }
+  }
+}
+
+// F1: mounted() -> onMounted()
+onMounted(() => {
+  loadData()
+})
 </script>
