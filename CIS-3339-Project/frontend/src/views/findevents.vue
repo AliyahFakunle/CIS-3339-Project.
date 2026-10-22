@@ -83,92 +83,74 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + mounted + methods) to <script setup>.
+import { ref, onMounted } from 'vue'
 import { getEvents, searchEvents } from '../api/api'
 import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
 
-export default {
-  data() {
-    return {
-      //variable to hold all events for the organization
-      events: null,
-      // Parameters for search to occur
-      searchBy: null,
-      name: null,
-      eventDate: null,
-      // variable stores the ID of the row that the mouse is currently hovering over (to highlight the row red)
-      hoverId: null,
-    }
-  },
-  mounted() {
-    // when component is mounted, load the data
-    this.loadData();
-  },
-  methods: {
-    // method called when component is mounted
-    async loadData() {
-      // Resets variables used for search
-      this.searchBy = null
-      this.name = null
-      this.eventDate = null
+// F1: data() fields -> ref()
+// all events for the organization
+const events = ref([])
+// Parameters for search to occur
+const searchBy = ref(null)
+const name = ref(null)
+const eventDate = ref(null)
+// ID of the row the mouse is hovering over (to highlight the row)
+const hoverId = ref(null)
 
-      // show loading wheel
-      this.isLoading = true;
-      // get list of events
-      try {
-        const response = await getEvents();
-        this.events = response;
-      } catch (error) {
-        toast.error('loadData error', error)
-      }
-    },
+// Loads all events and resets the search fields (also used by Clear Search)
+// F1: removed this.isLoading, it was never declared or used in the template
+async function loadData() {
+  searchBy.value = null
+  name.value = null
+  eventDate.value = null
 
-    // method called when user searches for an event
-    async handleSubmitForm() {
-      // if user searches by event name
-      if (this.searchBy === 'Event Name') {
-        if (this.name) {
-          try {
-            const query = {
-              searchBy: 'name',
-              name: this.name
-            };
-            const response = await searchEvents(query);
-            this.events = response;
-          } catch (error) {
-            toast.error('Error searching events', error)
-          }
-        }
-        // if user searches by event date
-      } else if (this.searchBy === 'Event Date') {
-        if (this.eventDate) {
-          try {
-            const eventDate = new Date(this.eventDate);
-            const formattedDate = eventDate.toISOString().substring(0, 10);
-            const query = {
-              searchBy: 'date',
-              eventDate: formattedDate
-            };
-            const response = await searchEvents(query);
-            this.events = response;
-          } catch (error) {
-            toast.error('Error searching events:', error)
-          }
-        }
-      }
-    },
-
-    // method called for each event date so it will be formatted correctly on the table
-    formatDate(date) {
-      const isoDate = new Date(date);
-      const year = isoDate.getUTCFullYear();
-      const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0');
-      const day = String(isoDate.getUTCDate()).padStart(2, '0');
-      return `${month}/${day}/${year}`;
-    },
-  },
+  try {
+    events.value = await getEvents()
+  } catch (error) {
+    toast.error(error?.message || 'Unable to load events')
+  }
 }
+
+// Called when the user searches for an event
+async function handleSubmitForm() {
+  // search by event name
+  if (searchBy.value === 'Event Name') {
+    if (name.value) {
+      try {
+        events.value = await searchEvents({ searchBy: 'name', name: name.value })
+      } catch (error) {
+        toast.error(error?.message || 'Error searching events')
+      }
+    }
+    // search by event date
+  } else if (searchBy.value === 'Event Date') {
+    if (eventDate.value) {
+      try {
+        const formattedDate = new Date(eventDate.value).toISOString().substring(0, 10)
+        events.value = await searchEvents({ searchBy: 'date', eventDate: formattedDate })
+      } catch (error) {
+        toast.error(error?.message || 'Error searching events')
+      }
+    }
+  }
+}
+
+// Formats each event date for the table
+function formatDate(date) {
+  const isoDate = new Date(date)
+  const year = isoDate.getUTCFullYear()
+  const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(isoDate.getUTCDate()).padStart(2, '0')
+  return `${month}/${day}/${year}`
+}
+
+// F1: mounted() -> onMounted()
+onMounted(() => {
+  loadData()
+})
 </script>
