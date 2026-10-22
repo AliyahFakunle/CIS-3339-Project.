@@ -76,7 +76,7 @@
           </div>
           <!--Go back button-->
           <div class="flex justify-between mt-20 mr-20">
-            <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click="this.$router.back()">
+            <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click="router.back()">
               Go back
             </button>
           </div>
@@ -116,104 +116,95 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + setup + validations + mounted + methods) to <script setup>.
+// F1: template now calls router.back() instead of this.$router.back(), since
+// script setup templates do not have access to this.
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import useVuelidate from '@vuelidate/core'
 import { required } from '@vuelidate/validators'
-import { useLoggedInUserStore } from "../store/loggedInUser";
+import { useLoggedInUserStore } from '../store/loggedInUser'
 import { getServiceById, getEventsByServiceId, updateService, deleteService } from '../api/api'
 import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
+// F1: this.$route / this.$router -> useRoute() / useRouter()
+const route = useRoute()
+const router = useRouter()
+// logged in user store (used to disable buttons for viewers)
+const user = useLoggedInUserStore()
 
-export default {
-  data() {
-    return {
-      //variable to store service information
-      service: {
-        name: null,
-        description: null,
-        status: null
-      },
-      // all events that host the service
-      events: [],
-      // variable stores the ID of the row that the mouse is currently hovering over (to highlight the row red)
-      hoverId: null,
-    }
-  },
-  setup() {
-    // register Vuelidate and loggedIn store
-    const v$ = useVuelidate();
-    const user = useLoggedInUserStore();
-    return { v$, user };
-  },
-  validations() {
-    // validations      
-    return {
-      service: {
-        name: { required },
-      },
-    };
-  },
-  async mounted() {
-    // when component is mounted, data is loaded
-    try {
-      const [serviceResponse, eventsResponse] = await Promise.all([
-        getServiceById(this.$route.params.id),
-        getEventsByServiceId(this.$route.params.id),
-      ]);
+// F1: data() fields -> ref()
+const service = ref({
+  name: null,
+  description: null,
+  status: null
+})
+// all events that host the service
+const events = ref([])
+// ID of the row the mouse is hovering over (to highlight the row)
+const hoverId = ref(null)
 
-      this.service = serviceResponse;
-      this.events = eventsResponse;
-
-    } catch (error) {
-      toast.error(error);
-    }
-  },
-  methods: {
-    // method to format the event dates
-    formatDate(date) {
-      const isoDate = new Date(date);
-      const year = isoDate.getUTCFullYear();
-      const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0');
-      const day = String(isoDate.getUTCDate()).padStart(2, '0');
-      return `${month}/${day}/${year}`;
-    },
-
-    // method called when user attempts to update the service
-    async submitServiceUpdate() {
-      // Trigger validation
-      this.v$.$validate();
-
-      if (this.v$.$error) {
-        // Form is invalid, do not proceed
-        return;
-      }
-
-      try {
-        const response = await updateService(this.$route.params.id, this.service);
-        this.$router.push('/findservice')
-        toast.success(response)
-      } catch (error) {
-        toast.error('error updating service', error)
-      }
-    },
-
-    // method to make the API call to delete the service - can only be deleted service is not used in any event
-    async submitDeleteService() {
-      try {
-        if (this.events.length != 0)
-        {
-          toast.info('Service can not be deleted since it is being used by events.')
-          return
-        }
-        const response = await deleteService(this.$route.params.id);
-        toast.success(response)
-        this.$router.push('/findservice')
-      } catch (error) {
-        toast.error(error)
-      }
-    },
+// F1: validations() option -> rules passed to useVuelidate(rules, state)
+const rules = {
+  service: {
+    name: { required }
   }
 }
+const v$ = useVuelidate(rules, { service })
+
+// Formats the event dates
+function formatDate(date) {
+  const isoDate = new Date(date)
+  const year = isoDate.getUTCFullYear()
+  const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(isoDate.getUTCDate()).padStart(2, '0')
+  return `${month}/${day}/${year}`
+}
+
+// Called when the user attempts to update the service
+async function submitServiceUpdate() {
+  const isValid = await v$.value.$validate()
+  // Form is invalid, do not proceed
+  if (!isValid) return
+
+  try {
+    const response = await updateService(route.params.id, service.value)
+    router.push('/findservice')
+    toast.success(response)
+  } catch (error) {
+    toast.error(error?.message || 'Error updating service')
+  }
+}
+
+// Deletes the service. It can only be deleted if no event uses it.
+async function submitDeleteService() {
+  try {
+    if (events.value.length !== 0) {
+      toast.info('Service can not be deleted since it is being used by events.')
+      return
+    }
+    const response = await deleteService(route.params.id)
+    toast.success(response)
+    router.push('/findservice')
+  } catch (error) {
+    toast.error(error?.message || 'Error deleting service')
+  }
+}
+
+// F1: mounted() -> onMounted(). Loads the service and its events in parallel.
+onMounted(async () => {
+  try {
+    const [serviceResponse, eventsResponse] = await Promise.all([
+      getServiceById(route.params.id),
+      getEventsByServiceId(route.params.id)
+    ])
+    service.value = serviceResponse
+    events.value = eventsResponse
+  } catch (error) {
+    toast.error(error?.message || 'Unable to load service')
+  }
+})
 </script>
