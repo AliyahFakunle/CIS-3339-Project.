@@ -4,60 +4,45 @@
   </div>
 </template>
 
-<script setup>
-// F1: Converted from Options API (props + mounted) to <script setup>.
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+<script>
 import { Chart, registerables } from 'chart.js'
-
 Chart.register(...registerables)
-
-// F1: props option -> defineProps() (label and chartData)
-const props = defineProps({
-  label: {
-    type: Array,
-    default: () => []
-  },
-  chartData: {
-    type: Array,
-    default: () => []
-  }
-})
-
-// F1: this.$refs.zipChart -> template ref
-const zipChart = ref(null)
-let chartInstance = null
-
-// F1: mounted() -> onMounted(). Uses the props to load the chart's values.
-onMounted(() => {
-  chartInstance = new Chart(zipChart.value, {
-    type: 'doughnut',
-    data: {
-      labels: props.label,
-      datasets: [
-        {
-          borderWidth: 1,
-          data: props.chartData
-        }
-      ]
+//define props (label and chartData)
+export default {
+  props: {
+    label: {
+      type: Array
     },
-    options: {
-      plugins: {
-        legend: {
-          display: false
-        },
-        title: {
-          display: true,
-          text: 'Clients by Zip Code'
-        }
-      },
-      responsive: true,
-      maintainAspectRatio: true
+    chartData: {
+      type: Array
     }
-  })
-})
-
-// F1: clean up the chart when the component is removed
-onBeforeUnmount(() => {
-  if (chartInstance) chartInstance.destroy()
-})
+  },
+  async mounted() { //uses the data to load the chart's values
+    await new Chart(this.$refs.zipChart, {
+      type: 'doughnut',
+      data: {
+        labels: this.label,
+        datasets: [
+          {
+            borderWidth: 1,
+            data: this.chartData // Update this line
+          }
+        ]
+      },
+      options: {
+        plugins: {
+          legend: {
+            display: false
+          },
+          title: {
+            display: true,
+            text: 'Clients by Zip Code'
+          }
+        },
+        responsive: true,
+        maintainAspectRatio: true
+      }
+    })
+  },
+}
 </script>
