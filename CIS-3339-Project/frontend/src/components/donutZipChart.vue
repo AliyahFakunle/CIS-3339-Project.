@@ -4,45 +4,52 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Chart, registerables } from 'chart.js'
+
 Chart.register(...registerables)
-//define props (label and chartData)
-export default {
-  props: {
-    label: {
-      type: Array
+
+// Options API props migrated to defineProps() in Composition API.
+const props = defineProps({
+  label: { type: Array, default: () => [] },
+  chartData: { type: Array, default: () => [] }
+})
+
+// Replaces this.$refs.zipChart with a template ref.
+const zipChart = ref(null)
+let chartInstance = null
+
+function renderChart() {
+  if (!zipChart.value) return
+  // Destroy previous Chart.js instance before recreating it.
+  if (chartInstance) chartInstance.destroy()
+  chartInstance = new Chart(zipChart.value, {
+    type: 'doughnut',
+    data: {
+      labels: props.label,
+      datasets: [{ borderWidth: 1, data: props.chartData }]
     },
-    chartData: {
-      type: Array
-    }
-  },
-  async mounted() { //uses the data to load the chart's values
-    await new Chart(this.$refs.zipChart, {
-      type: 'doughnut',
-      data: {
-        labels: this.label,
-        datasets: [
-          {
-            borderWidth: 1,
-            data: this.chartData // Update this line
-          }
-        ]
+    options: {
+      
+      plugins: {
+        legend: { display: false },
+        title: { display: true, text: 'Clients by Zip Code' }
       },
-      options: {
-        plugins: {
-          legend: {
-            display: false
-          },
-          title: {
-            display: true,
-            text: 'Clients by Zip Code'
-          }
-        },
-        responsive: true,
-        maintainAspectRatio: true
-      }
-    })
-  },
+      responsive: true,
+      maintainAspectRatio: true
+    }
+  })
 }
+
+// Options API mounted() migrated to onMounted() lifecycle hook.
+onMounted(renderChart)
+
+// Keep charts updated when parent data changes after API requests.
+watch(() => [props.label, props.chartData], renderChart, { deep: true })
+
+// Clean up the Chart.js instance when the component is removed.
+onBeforeUnmount(() => {
+  if (chartInstance) chartInstance.destroy()
+})
 </script>
