@@ -245,4 +245,3 @@ describe('existing endpoint contracts', () => {
     expect(api.apiClient.defaults.headers.common.Authorization).toBeUndefined()
   })
 })
-
