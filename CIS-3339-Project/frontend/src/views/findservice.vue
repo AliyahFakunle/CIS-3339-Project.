@@ -18,9 +18,10 @@
         <!-- Search selection -->
         <div class="flex flex-col">
           <select
-            v-model="searchBy"
+            v-model="searchBy" aria-label="Search service by"
             class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
           >
+            <option disabled value="">Choose a search field</option>
             <option value="Service Name">Service Name</option>
             <option value="Service Description">Service Description</option>
           </select>
@@ -31,7 +32,7 @@
           <label class="block">
             <input
               type="text"
-              v-model="name"
+              aria-label="Service name" v-model="name"
               @keyup.enter="handleSubmitForm"
               placeholder="Enter service name"
               class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
@@ -44,7 +45,7 @@
           <label class="block">
             <input
               type="text"
-              v-model="description"
+              aria-label="Service description" v-model="description"
               @keyup.enter="handleSubmitForm"
               placeholder="Enter service description"
               class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
@@ -88,16 +89,24 @@
       </div>
 
       <!-- F3: Reusable DataTable -->
-      <div class="flex flex-col col-span-2">
-        <DataTable
-          :columns="serviceColumns"
-          :rows="serviceRows"
-          :page-size="10"
-          @row-click="$router.push({
-            name: 'servicedetails',
-            params: { id: $event._id }
-          })"
-        />
+      <div class="flex flex-col col-span-2" :aria-busy="loading">
+        <p v-if="loading" role="status" class="p-4 bg-gray-50 rounded">Loading services…</p>
+        <div v-else-if="error" role="alert" class="p-4 border border-red-700 rounded">
+          <p class="text-red-700">{{ error }}</p>
+          <button type="button" class="mt-3 bg-red-700 text-white rounded" @click="execute()">Retry</button>
+        </div>
+        <template v-else>
+          <p v-if="!serviceRows.length" role="status" class="p-4 bg-gray-50 rounded">No services found.</p>
+          <DataTable
+            :columns="serviceColumns"
+            :rows="serviceRows"
+            :page-size="10"
+            @row-click="$router.push({
+              name: 'servicedetails',
+              params: { id: $event._id }
+            })"
+          />
+        </template>
       </div>
     </div>
   </main>
@@ -106,59 +115,47 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { getServices, searchServices } from '../api/api'
-import { useToast } from 'vue-toastification'
+import { useApi } from '../composables/useApi'
 import DataTable from '../components/DataTable.vue'
 
-const toast = useToast()
 const serviceColumns = [
   { key: 'name', label: 'Service Name' },
   { key: 'description', label: 'Service Description' }
 ]
-const services = ref(null)
 const searchBy = ref('')
 const name = ref('')
 const description = ref('')
 
+// Retry repeats the submitted query even if the search inputs have changed.
+let submittedQuery = null
+const { data: services, loading, error, execute } = useApi(() =>
+  submittedQuery ? searchServices(submittedQuery) : getServices()
+)
 const serviceRows = computed(() =>
-  (services.value || []).map((service) => ({
+  (Array.isArray(services.value) ? services.value : []).map((service) => ({
     _id: service._id,
     name: service.name || '',
     description: service.description || ''
   }))
 )
 
-async function loadData() {
+function loadData() {
   searchBy.value = ''
   name.value = ''
   description.value = ''
-  try {
-    services.value = await getServices()
-  } catch (error) {
-    toast.error('Error loading services')
-    console.error(error)
-  }
+  submittedQuery = null
+  return execute()
 }
 
-async function handleSubmitForm() {
-  if (searchBy.value === 'Service Name') {
-    if (name.value) {
-      try {
-        services.value = await searchServices({ searchBy: 'name', name: name.value })
-      } catch (error) {
-        toast.error('Error searching services')
-        console.error(error)
-      }
-    }
-  } else if (searchBy.value === 'Service Description') {
-    if (description.value) {
-      try {
-        services.value = await searchServices({ searchBy: 'description', description: description.value })
-      } catch (error) {
-        toast.error('Error searching services')
-        console.error(error)
-      }
-    }
+function handleSubmitForm() {
+  if (searchBy.value === 'Service Name' && name.value.trim()) {
+    submittedQuery = { searchBy: 'name', name: name.value.trim() }
+  } else if (searchBy.value === 'Service Description' && description.value.trim()) {
+    submittedQuery = { searchBy: 'description', description: description.value.trim() }
+  } else {
+    return
   }
+  return execute()
 }
 
 onMounted(loadData)

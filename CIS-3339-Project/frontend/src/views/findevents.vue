@@ -18,9 +18,10 @@
         <!-- Search selection -->
         <div class="flex flex-col">
           <select
-            v-model="searchBy"
+            v-model="searchBy" aria-label="Search event by"
             class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
           >
+            <option disabled value="">Choose a search field</option>
             <option value="Event Name">Event Name</option>
             <option value="Event Date">Event Date</option>
           </select>
@@ -31,7 +32,7 @@
           <label class="block">
             <input
               type="text"
-              v-model="name"
+              aria-label="Event name" v-model="name"
               @keyup.enter="handleSubmitForm"
               placeholder="Enter event name"
               class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
@@ -43,7 +44,7 @@
         <div class="flex flex-col" v-if="searchBy === 'Event Date'">
           <input
             type="date"
-            v-model="eventDate"
+            aria-label="Event date" v-model="eventDate"
             @keyup.enter="handleSubmitForm"
             class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
           />
@@ -85,16 +86,24 @@
       </div>
 
       <!-- F3: Reusable DataTable -->
-      <div class="flex flex-col col-span-2">
-        <DataTable
-          :columns="eventColumns"
-          :rows="eventRows"
-          :page-size="10"
-          @row-click="$router.push({
-            name: 'eventdetails',
-            params: { id: $event._id }
-          })"
-        />
+      <div class="flex flex-col col-span-2" :aria-busy="loading">
+        <p v-if="loading" role="status" class="p-4 bg-gray-50 rounded">Loading events…</p>
+        <div v-else-if="error" role="alert" class="p-4 border border-red-700 rounded">
+          <p class="text-red-700">{{ error }}</p>
+          <button type="button" class="mt-3 bg-red-700 text-white rounded" @click="execute()">Retry</button>
+        </div>
+        <template v-else>
+          <p v-if="!eventRows.length" role="status" class="p-4 bg-gray-50 rounded">No events found.</p>
+          <DataTable
+            :columns="eventColumns"
+            :rows="eventRows"
+            :page-size="10"
+            @row-click="$router.push({
+              name: 'eventdetails',
+              params: { id: $event._id }
+            })"
+          />
+        </template>
       </div>
     </div>
   </main>
@@ -103,23 +112,25 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { getEvents, searchEvents } from '../api/api'
-import { useToast } from 'vue-toastification'
+import { useApi } from '../composables/useApi'
 import DataTable from '../components/DataTable.vue'
 
-const toast = useToast()
 const eventColumns = [
   { key: 'name', label: 'Event Name' },
   { key: 'date', label: 'Event Date' },
   { key: 'address', label: 'Event Address' }
 ]
-const events = ref(null)
-const searchBy = ref(null)
-const name = ref(null)
-const eventDate = ref(null)
-const isLoading = ref(false)
+const searchBy = ref('')
+const name = ref('')
+const eventDate = ref('')
 
+// Retry repeats the submitted query even if the search inputs have changed.
+let submittedQuery = null
+const { data: events, loading, error, execute } = useApi(() =>
+  submittedQuery ? searchEvents(submittedQuery) : getEvents()
+)
 const eventRows = computed(() =>
-  (events.value || []).map((event) => ({
+  (Array.isArray(events.value) ? events.value : []).map((event) => ({
     _id: event._id,
     name: event.name || '',
     date: event.date ? formatDate(event.date) : '',
@@ -127,50 +138,33 @@ const eventRows = computed(() =>
   }))
 )
 
-async function loadData() {
-  searchBy.value = null
-  name.value = null
-  eventDate.value = null
-  isLoading.value = true
-  try {
-    events.value = await getEvents()
-  } catch (error) {
-    toast.error('Error loading events')
-    console.error(error)
-  } finally {
-    isLoading.value = false
-  }
+function loadData() {
+  searchBy.value = ''
+  name.value = ''
+  eventDate.value = ''
+  submittedQuery = null
+  return execute()
 }
 
-async function handleSubmitForm() {
-  if (searchBy.value === 'Event Name') {
-    if (name.value) {
-      try {
-        events.value = await searchEvents({ searchBy: 'name', name: name.value })
-      } catch (error) {
-        toast.error('Error searching events')
-        console.error(error)
-      }
-    }
-  } else if (searchBy.value === 'Event Date') {
-    if (eventDate.value) {
-      try {
-        const date = new Date(eventDate.value)
-        const formattedDate = date.toISOString().substring(0, 10)
-        events.value = await searchEvents({ searchBy: 'date', eventDate: formattedDate })
-      } catch (error) {
-        toast.error('Error searching events')
-        console.error(error)
-      }
-    }
+function handleSubmitForm() {
+  if (searchBy.value === 'Event Name' && name.value.trim()) {
+    submittedQuery = { searchBy: 'name', name: name.value.trim() }
+  } else if (searchBy.value === 'Event Date' && eventDate.value) {
+    // Date inputs already supply YYYY-MM-DD without timezone conversion.
+    submittedQuery = { searchBy: 'date', eventDate: eventDate.value }
+  } else {
+    return
   }
+  return execute()
 }
 
-function formatDate(date) {
-  const isoDate = new Date(date)
-  const year = isoDate.getUTCFullYear()
-  const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0')
-  const day = String(isoDate.getUTCDate()).padStart(2, '0')
+function formatDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  const year = date.getUTCFullYear()
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(date.getUTCDate()).padStart(2, '0')
   return `${month}/${day}/${year}`
 }
 

@@ -14,9 +14,10 @@
 
         <div class="flex flex-col">
           <select
-            v-model="searchBy"
+            v-model="searchBy" aria-label="Search client by"
             class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
           >
+            <option disabled value="">Choose a search field</option>
             <option value="Client Name">Client Name</option>
             <option value="Client Number">Client Number</option>
           </select>
@@ -26,7 +27,7 @@
           <label class="block">
             <input
               type="text"
-              v-model="firstName"
+              aria-label="Client first name" v-model="firstName"
               @keyup.enter="handleSubmitForm"
               placeholder="Enter first name"
               class="w-full rounded-md border-gray-300 shadow-sm"
@@ -38,7 +39,7 @@
           <label class="block">
             <input
               type="text"
-              v-model="lastName"
+              aria-label="Client last name" v-model="lastName"
               @keyup.enter="handleSubmitForm"
               placeholder="Enter last name"
               class="w-full rounded-md border-gray-300 shadow-sm"
@@ -49,7 +50,7 @@
         <div class="flex flex-col" v-if="searchBy === 'Client Number'">
           <input
             type="text"
-            v-model="phoneNumber"
+            aria-label="Client phone number" v-model="phoneNumber"
             @keyup.enter="handleSubmitForm"
             placeholder="Enter Client Phone Number"
             class="w-full rounded-md border-gray-300 shadow-sm"
@@ -90,16 +91,24 @@
       </div>
 
       <!-- F3: Reusable table with sorting, pagination, and clickable rows -->
-      <div class="flex flex-col col-span-2">
-        <DataTable
-          :columns="clientColumns"
-          :rows="clientRows"
-          :page-size="10"
-          @row-click="$router.push({
-            name: 'clientdetails',
-            params: { id: $event._id }
-          })"
-        />
+      <div class="flex flex-col col-span-2" :aria-busy="loading">
+        <p v-if="loading" role="status" class="p-4 bg-gray-50 rounded">Loading clients…</p>
+        <div v-else-if="error" role="alert" class="p-4 border border-red-700 rounded">
+          <p class="text-red-700">{{ error }}</p>
+          <button type="button" class="mt-3 bg-red-700 text-white rounded" @click="execute()">Retry</button>
+        </div>
+        <template v-else>
+          <p v-if="!clientRows.length" role="status" class="p-4 bg-gray-50 rounded">No clients found.</p>
+          <DataTable
+            :columns="clientColumns"
+            :rows="clientRows"
+            :page-size="10"
+            @row-click="$router.push({
+              name: 'clientdetails',
+              params: { id: $event._id }
+            })"
+          />
+        </template>
       </div>
     </div>
   </main>
@@ -108,23 +117,26 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { getClients, searchClients } from '../api/api'
-import { useToast } from 'vue-toastification'
+import { useApi } from '../composables/useApi'
 import DataTable from '../components/DataTable.vue'
 
-const toast = useToast()
 const clientColumns = [
   { key: 'name', label: 'Name' },
   { key: 'phone', label: 'Phone number' },
   { key: 'city', label: 'City' }
 ]
-const clients = ref(null)
 const searchBy = ref('')
 const firstName = ref('')
 const lastName = ref('')
 const phoneNumber = ref('')
 
+// Retry repeats the submitted query even if the search inputs have changed.
+let submittedQuery = null
+const { data: clients, loading, error, execute } = useApi(() =>
+  submittedQuery ? searchClients(submittedQuery) : getClients()
+)
 const clientRows = computed(() =>
-  (clients.value || []).map((client) => ({
+  (Array.isArray(clients.value) ? clients.value : []).map((client) => ({
     _id: client._id,
     name: `${client.firstName || ''} ${client.lastName || ''}`.trim(),
     phone: client.phoneNumber?.primary || '',
@@ -132,43 +144,28 @@ const clientRows = computed(() =>
   }))
 )
 
-async function loadData() {
+function loadData() {
   searchBy.value = ''
   firstName.value = ''
   lastName.value = ''
   phoneNumber.value = ''
-  try {
-    clients.value = await getClients()
-  } catch (error) {
-    toast.error(error)
-  }
+  submittedQuery = null
+  return execute()
 }
 
-async function handleSubmitForm() {
-  if (searchBy.value === 'Client Name') {
-    if (firstName.value || lastName.value) {
-      try {
-        clients.value = await searchClients({
-          searchBy: 'name',
-          firstName: firstName.value,
-          lastName: lastName.value
-        })
-      } catch (error) {
-        toast.error(error)
-      }
+function handleSubmitForm() {
+  if (searchBy.value === 'Client Name' && (firstName.value.trim() || lastName.value.trim())) {
+    submittedQuery = {
+      searchBy: 'name',
+      firstName: firstName.value.trim(),
+      lastName: lastName.value.trim()
     }
-  } else if (searchBy.value === 'Client Number') {
-    if (phoneNumber.value) {
-      try {
-        clients.value = await searchClients({
-          searchBy: 'number',
-          phoneNumber: phoneNumber.value
-        })
-      } catch (error) {
-        toast.error(error)
-      }
-    }
+  } else if (searchBy.value === 'Client Number' && phoneNumber.value.trim()) {
+    submittedQuery = { searchBy: 'number', phoneNumber: phoneNumber.value.trim() }
+  } else {
+    return
   }
+  return execute()
 }
 
 onMounted(loadData)
