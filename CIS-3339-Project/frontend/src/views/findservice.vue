@@ -1,51 +1,77 @@
-<!-- This view shows a list of services. Users can search for services and click on a service to be redirected to another component that displays the service's details -->
+
+<!-- F3: Services page using the reusable DataTable component -->
+
 <template>
   <main>
+    <!-- Header -->
     <div>
-      <!--Header-->
       <h1 class="font-bold text-4xl text-red-700 tracking-widest text-center mt-10">
         Find Services
       </h1>
     </div>
+
+    <!-- Search Section -->
     <div class="px-10 pt-20">
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
         <h2 class="text-2xl font-bold">Search Service By</h2>
-        <!-- Displays Service Name and Description selection -->
+
+        <!-- Search selection -->
         <div class="flex flex-col">
           <select
+            v-model="searchBy"
             class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-            v-model="searchBy">
+          >
             <option value="Service Name">Service Name</option>
             <option value="Service Description">Service Description</option>
           </select>
         </div>
-        <!--Display service name search field-->
+
+        <!-- Search by service name -->
         <div class="flex flex-col" v-if="searchBy === 'Service Name'">
           <label class="block">
-            <input type="text"
+            <input
+              type="text"
+              v-model="name"
+              @keyup.enter="handleSubmitForm"
+              placeholder="Enter service name"
               class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="name" v-on:keyup.enter="handleSubmitForm" placeholder="Enter service name" />
+            />
           </label>
         </div>
-        <!--Display service description search field-->
+
+        <!-- Search by service description -->
         <div class="flex flex-col" v-if="searchBy === 'Service Description'">
           <label class="block">
-            <input type="text"
+            <input
+              type="text"
+              v-model="description"
+              @keyup.enter="handleSubmitForm"
+              placeholder="Enter service description"
               class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="description" v-on:keyup.enter="handleSubmitForm" placeholder="Enter service description" />
+            />
           </label>
         </div>
       </div>
+
+      <!-- Search buttons -->
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
         <div></div>
         <div></div>
+
         <div class="mt-5 grid-cols-2">
-          <!--Clear Search button-->
-          <button class="mr-10 border border-red-700 bg-white text-red-700 rounded" @click="loadData" type="submit">
+          <button
+            class="mr-10 border border-red-700 bg-white text-red-700 rounded"
+            @click="loadData"
+            type="button"
+          >
             Clear Search
           </button>
-          <!--Search Service button-->
-          <button class="bg-red-700 text-white rounded" @click="handleSubmitForm" type="submit">
+
+          <button
+            class="bg-red-700 text-white rounded"
+            @click="handleSubmitForm"
+            type="button"
+          >
             Search Service
           </button>
         </div>
@@ -53,96 +79,87 @@
     </div>
 
     <hr class="mt-10 mb-10" />
-    <!-- Display Found Data -->
+
+    <!-- Services Table Section -->
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
-      <!--List of Services table-->
       <div class="ml-10">
         <h2 class="text-2xl font-bold">List of Services</h2>
         <h3 class="italic">Click table row to view service details</h3>
       </div>
+
+      <!-- F3: Reusable DataTable -->
       <div class="flex flex-col col-span-2">
-        <table class="min-w-full shadow-md rounded">
-          <thead class="bg-gray-50 text-xl">
-            <tr>
-              <th class="p-4 text-left" style="width: 25%;">Service Name</th>
-              <th class="p-4 text-left" style="width: 75%;">Service Description</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-300">
-            <tr @click="$router.push({name: 'servicedetails', params: { id: service._id } })" 
-            v-for="service in services" :key="service._id" class="cursor-pointer"
-              :class="{ 'hoverRow': hoverId === service._id }" @mouseenter="hoverId = service._id"
-              @mouseleave="hoverId = null">
-              <td class="p-4 text-left">{{ service.name }}</td>
-              <td class="p-4 text-left text-sm">{{ service.description }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <DataTable
+          :columns="serviceColumns"
+          :rows="serviceRows"
+          :page-size="10"
+          @row-click="$router.push({
+            name: 'servicedetails',
+            params: { id: $event._id }
+          })"
+        />
       </div>
     </div>
   </main>
 </template>
 
 <script setup>
-// F1: Converted from Options API (data + mounted + methods) to <script setup>.
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { getServices, searchServices } from '../api/api'
 import { useToast } from 'vue-toastification'
+import DataTable from '../components/DataTable.vue'
 
-//Notifications
 const toast = useToast()
-
-// F1: data() fields -> ref()
-// services for the organization
-const services = ref([])
-// Parameters for search to occur
+const serviceColumns = [
+  { key: 'name', label: 'Service Name' },
+  { key: 'description', label: 'Service Description' }
+]
+const services = ref(null)
 const searchBy = ref('')
 const name = ref('')
 const description = ref('')
-// ID of the row the mouse is hovering over (to highlight the row)
-const hoverId = ref(null)
 
-// Loads all services and resets the search fields (also used by Clear Search)
+const serviceRows = computed(() =>
+  (services.value || []).map((service) => ({
+    _id: service._id,
+    name: service.name || '',
+    description: service.description || ''
+  }))
+)
+
 async function loadData() {
   searchBy.value = ''
   name.value = ''
   description.value = ''
-
   try {
     services.value = await getServices()
   } catch (error) {
-    toast.error(error?.message || 'Unable to load services')
+    toast.error('Error loading services')
+    console.error(error)
   }
 }
 
-// Called when the user searches for a service
 async function handleSubmitForm() {
-  // search by service name
   if (searchBy.value === 'Service Name') {
     if (name.value) {
       try {
         services.value = await searchServices({ searchBy: 'name', name: name.value })
       } catch (error) {
-        toast.error(error?.message || 'Error searching services')
+        toast.error('Error searching services')
+        console.error(error)
       }
     }
-    // search by service description
   } else if (searchBy.value === 'Service Description') {
     if (description.value) {
       try {
-        services.value = await searchServices({
-          searchBy: 'description',
-          description: description.value
-        })
+        services.value = await searchServices({ searchBy: 'description', description: description.value })
       } catch (error) {
-        toast.error(error?.message || 'Error searching services')
+        toast.error('Error searching services')
+        console.error(error)
       }
     }
   }
 }
 
-// F1: mounted() -> onMounted()
-onMounted(() => {
-  loadData()
-})
+onMounted(loadData)
 </script>
