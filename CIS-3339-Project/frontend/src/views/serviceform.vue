@@ -76,7 +76,10 @@
     </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + setup + validations + methods) to <script setup>.
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 // import vuelidate validations
 import useVuelidate from '@vuelidate/core'
 import { required } from '@vuelidate/validators'
@@ -85,50 +88,37 @@ import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
+// F1: this.$router -> useRouter()
+const router = useRouter()
 
-export default {
-    data() {
-        return {
-            //variable to hold new service information
-            service: {
-                name: null,
-                description: null,
-                status: "Active",
-            },
-        }
-    },
-    setup() {
-        // Register Vuelidate
-        const v$ = useVuelidate();
-        return { v$ };
-    },
-    validations() {
-        // validations for service
-        return {
-            service: {
-                name: { required },
-            }
-        }
-    },
-    methods: {
-        // method called when user attempts to create new service
-        async handleSubmitForm() {
-            // Trigger validation
-            this.v$.$validate();
+// F1: data() -> ref(). Holds the new service information.
+const service = ref({
+  name: null,
+  description: null,
+  status: 'Active'
+})
 
-            if (this.v$.$error) {
-                // Form is invalid, do not proceed
-                return;
-            }
+// F1: validations() option -> rules object passed to useVuelidate(rules, state)
+const rules = {
+  service: {
+    name: { required }
+  }
+}
+const v$ = useVuelidate(rules, { service })
 
-            try {
-                const response = await createService(this.service);
-                toast.success(response)
-                this.$router.push('/findservice')
-            } catch (error) {
-                toast.error('Error creating new service:', error)
-            }
-        },
-    }
+// Called when the user attempts to create a new service
+async function handleSubmitForm() {
+  // Trigger validation
+  const isValid = await v$.value.$validate()
+  // Form is invalid, do not proceed
+  if (!isValid) return
+
+  try {
+    const response = await createService(service.value)
+    toast.success(response)
+    router.push('/findservice')
+  } catch (error) {
+    toast.error(error?.message || 'Error creating new service')
+  }
 }
 </script>

@@ -62,7 +62,7 @@
               <span class="text-gray-700">Description</span>
               <textarea
                 class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-                rows="2"></textarea>
+                rows="2" v-model="event.description"></textarea>
             </label>
           </div>
         </div>
@@ -154,7 +154,11 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + setup + validations + mounted + methods) to <script setup>.
+// F1: the Description textarea had no v-model, so typed text was never saved. It is now bound to event.description.
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 // import vuelidate validations
 import useVuelidate from '@vuelidate/core'
 import { required } from '@vuelidate/validators'
@@ -163,89 +167,78 @@ import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
+// F1: this.$router -> useRouter()
+const router = useRouter()
 
-export default {
-  data() {
-    return {
-      // event variable to hold new event information
-      event: {
-        name: null,
-        description: null,
-        date: null,
-        services: [],
-        address: {
-          line1: null,
-          line2: null,
-          city: null,
-          county: null,
-          zip: null
-        },
-        attendees: [],
-      },
-      //variable to assign service IDs to event (user clicks checkboxes to add services to event)
-      activeServices: [],
-      // variable that determines which services in the List of Services checkboxes have expanded details
-      openDescriptions: [],
-    }
+// F1: data() fields -> ref()
+// holds the new event information
+const event = ref({
+  name: null,
+  date: null,
+  description: null,
+  services: [],
+  address: {
+    line1: null,
+    line2: null,
+    city: null,
+    county: null,
+    zip: null
   },
-  setup() {
-    // Register Vuelidate
-    const v$ = useVuelidate();
-    return { v$ };
-  },
-  validations() {
-    // validations
-    const validDate = (value) => {
-      const date = new Date(value)
-      return !isNaN(date)
-    }
+  attendees: []
+})
+// active services shown as checkboxes (user clicks checkboxes to add services to event)
+const activeServices = ref([])
 
-    // prevents form submission if new event has a date before the current date
-    const notBeforeToday = (value) => {
-      const today = new Date()
-      return value >= today.toISOString().split('T')[0]
-    }
-
-    return {
-      event: {
-        name: { required },
-        date: {
-          required,
-          validDate,
-          notBeforeToday
-        },
-      }
-    }
-  },
-  async mounted() {
-    // when component is mounted, data is loaded
-    try {
-        const response = await getServices();
-        this.activeServices = response.filter(item => item.status === "Active")
-      } catch (error) {
-        toast.error(error)
-      }
-  },
-  methods: {
-    // method called when user tries to create new event
-    async handleSubmitForm() {
-      // Trigger validation
-      this.v$.$validate();
-
-      if (this.v$.$error) {
-        toast.error('Please fix input field errors')
-        // Form is invalid, do not proceed
-        return;
-      }
-
-      try {
-        const response = await createEvent(this.event);
-        this.$router.push('/findevents')
-        toast.success(response)
-      } catch (error) {
-        toast.error('error creating new event:', error)
-      }
-    },
-  },
+// Custom validator: value must be a real date
+const validDate = (value) => {
+  const date = new Date(value)
+  return !isNaN(date)
 }
+
+// Custom validator: a new event cannot be dated before today
+const notBeforeToday = (value) => {
+  const today = new Date()
+  return value >= today.toISOString().split('T')[0]
+}
+
+// F1: validations() option -> rules object passed to useVuelidate(rules, state)
+const rules = {
+  event: {
+    name: { required },
+    date: {
+      required,
+      validDate,
+      notBeforeToday
+    }
+  }
+}
+const v$ = useVuelidate(rules, { event })
+
+// Called when the user tries to create a new event
+async function handleSubmitForm() {
+  const isValid = await v$.value.$validate()
+  if (!isValid) {
+    toast.error('Please fix input field errors')
+    // Form is invalid, do not proceed
+    return
+  }
+
+  try {
+    const response = await createEvent(event.value)
+    router.push('/findevents')
+    toast.success(response)
+  } catch (error) {
+    toast.error(error?.message || 'Error creating new event')
+  }
+}
+
+// F1: mounted() -> onMounted(). Loads only the active services for the checkboxes.
+onMounted(async () => {
+  try {
+    const response = await getServices()
+    activeServices.value = response.filter((item) => item.status === 'Active')
+  } catch (error) {
+    toast.error(error?.message || 'Unable to load services')
+  }
+})
 </script>

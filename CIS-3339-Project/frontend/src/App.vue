@@ -5,7 +5,7 @@
     <div id="_container" class="min-h-screen">
       <header class="w-full">
         <section class="text-center">
-          <img class="m-auto" src="@\assets\DanPersona.svg" />
+          <img class="m-auto" src="@/assets/DanPersona.svg" />
         </section>
         <!--Navigation bar-->
         <nav class="mt-10">
@@ -20,13 +20,13 @@
             <!--Login link - Link only shows is user is logged out-->
             <li v-if="!user.isLoggedIn">
               <router-link to="/login">
-                <span style="position:relative; top: 6px" class="material-icons">login</span>
+                <span style="position: relative; top: 6px" class="material-icons">login</span>
                 Login
               </router-link>
             </li>
             <!--Logout link - Link only shows is user is logged in-->
-            <li v-if="user.isLoggedIn" @click.prevent="user.logout" style="cursor: pointer;">
-              <span style="position:relative; top: 6px" class="material-icons">logout</span>
+            <li v-if="user.isLoggedIn" @click.prevent="user.logout" style="cursor: pointer">
+              <span style="position: relative; top: 6px" class="material-icons">logout</span>
               Logout
             </li>
             <!--Client Intake Form link - only shows if user is an editor-->
@@ -77,9 +77,11 @@
     </div>
     <div class="grow w-4/5">
       <!--Organization Name Header-->
-      <section class="justify-end items-center h-24 flex"
-        style="background: linear-gradient(250deg, #c8102e 70%, #efecec 50.6%)">
-        <h1 class="mr-20 text-3xl text-white"> {{ orgName }}</h1>
+      <section
+        class="justify-end items-center h-24 flex"
+        style="background: linear-gradient(250deg, #c8102e 70%, #efecec 50.6%)"
+      >
+        <h1 class="mr-20 text-3xl text-white">{{ orgName }}</h1>
       </section>
       <!--Page Content-->
       <div>
@@ -89,42 +91,29 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (setup + data + created + methods) to <script setup>.
+import { ref, onMounted } from 'vue'
 import { useLoggedInUserStore } from './store/loggedInUser'
 import { getOrgName } from './api/api'
-import { useToast } from 'vue-toastification'
 
-//Notifications
-const toast = useToast()
+// F1: the Pinia store is used directly. The template calls user.logout, which already
+// clears the session and redirects. The old logout() method used this.$store (Vuex),
+// which does not exist in this project, so it was removed.
+const user = useLoggedInUserStore()
 
-export default {
-  setup() {
-    const user = useLoggedInUserStore();
-    return { user };
-  },
-  data() {
-    return {
-      orgName: "Dataplatform",
-    };
-  },
-  async created() {
-    try {
-      this.orgName = await getOrgName();
-    } catch {
-      throw (error)
-    }
-  },
-  methods: {
-    logout() {
-      try {
-        this.$store.dispatch('clearSessionData');
-        this.$router.push('/')
-      } catch (error) {
-        toast.error('logout error', error)
-      }
-    },
+// F1: data() -> ref(). Default name shows until the API responds.
+const orgName = ref('Dataplatform')
+
+// F1: created() -> onMounted(). The old catch block threw an undefined variable,
+// which caused a console error when the API failed. Now we keep the default name instead.
+onMounted(async () => {
+  try {
+    orgName.value = await getOrgName()
+  } catch (err) {
+    console.warn('Could not load organization name', err)
   }
-}
+})
 </script>
 
 <style scoped>

@@ -149,7 +149,7 @@
           <!--Go back button-->
         </div>
         <div class="flex justify-between mt-10 mr-20">
-          <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click=this.$router.back()>
+          <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click="router.back()">
             Go back
           </button>
         </div>
@@ -194,121 +194,115 @@
   </main>
 </template>
 
-<script>
+<script setup>
+// F1: Converted from Options API (data + setup + validations + mounted + methods) to <script setup>.
+// F1: template now calls router.back() instead of this.$router.back(), since
+// script setup templates do not have access to this.
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 //import vuelidate functionalities
 import useVuelidate from '@vuelidate/core'
 import { required } from '@vuelidate/validators'
-import { useLoggedInUserStore } from "../store/loggedInUser";
+import { useLoggedInUserStore } from '../store/loggedInUser'
 import { getEventById, getEventAttendees, getServices, updateEvent, deleteEvent } from '../api/api'
 import { useToast } from 'vue-toastification'
 
 //Notifications
 const toast = useToast()
+// F1: this.$route / this.$router -> useRoute() / useRouter()
+const route = useRoute()
+const router = useRouter()
+// logged in user store (used to disable buttons for viewers)
+const user = useLoggedInUserStore()
 
-export default {
-  data() {
-    return {
-      //variable to hold clients for selected event
-      clients: [],
-      //variable to hold services for selected event
-      services: [],
-      //variable to hold event information
-      event: {
-        name: null,
-        description: null,
-        date: null,
-        address: {
-          line1: null,
-          line2: null,
-          city: null,
-          county: null,
-          zip: null
-        },
-        attendees: [],
-        services: []
-      },
-      // variable stores the ID of the row that the mouse is currently hovering over (to highlight the row red)
-      hoverId: null,
-    }
+// F1: data() fields -> ref()
+// clients registered for this event
+const clients = ref([])
+// services shown as checkboxes
+const services = ref([])
+// event information
+const event = ref({
+  name: null,
+  description: null,
+  date: null,
+  address: {
+    line1: null,
+    line2: null,
+    city: null,
+    county: null,
+    zip: null
   },
-  setup() {
-    // register Vuelidate and loggedIn store
-    const v$ = useVuelidate();
-    const user = useLoggedInUserStore();
-    return { v$, user };
-  },
-  validations() {
-    // validations
-    const validDate = (value) => {
-      const date = new Date(value)
-      return !isNaN(date)
+  attendees: [],
+  services: []
+})
+// ID of the row the mouse is hovering over (to highlight the row)
+const hoverId = ref(null)
+
+// Custom validator: value must be a real date
+const validDate = (value) => {
+  const date = new Date(value)
+  return !isNaN(date)
+}
+
+// F1: validations() option -> rules passed to useVuelidate(rules, state)
+const rules = {
+  event: {
+    name: { required },
+    date: {
+      required,
+      validDate
     }
-
-    return {
-      event: {
-        name: { required },
-        date: {
-          required,
-          validDate
-        },
-      }
-    }
-  },
-  async mounted() {
-    // when component is mounted, data is loaded
-    try {
-      const [eventResponse, clientsResponse, servicesResponse] = await Promise.all([
-        getEventById(this.$route.params.id),
-        getEventAttendees(this.$route.params.id),
-        getServices(),
-      ]);
-
-      eventResponse.date = new Date(eventResponse.date).toISOString().substring(0, 10);
-
-      this.event = eventResponse;
-      this.clients = clientsResponse;
-      this.services = servicesResponse;
-     // this.inactiveServices = servicesResponse.filter(item => item.status === "Inactive")
-
-    } catch (error) {
-      toast.error('error loading data', error)
-    }
-  },
-  methods: {
-    // method called when user attempts to update the event -> asks for confirmation
-    async submitEventUpdate() {
-      // Trigger validation
-      this.v$.$validate();
-
-      if (this.v$.$error) {
-        // Form is invalid, do not proceed
-        return;
-      }
-
-      try {
-        const response = await updateEvent(this.$route.params.id, this.event);
-        toast.success(response)
-        this.$router.push('/findevents')
-      } catch (error) {
-        toast.error('error updating event', error)
-      }
-    },
-
-    // method to make the API call to delete the event - can only be deleted if no attendees are in event
-    async submitDeleteEvent() {
-      try {
-        if (this.event.attendees != 0)
-        {
-          toast.info('Event can not be deleted since it has attendees.')
-          return
-        }
-        const response = await deleteEvent(this.$route.params.id);
-        toast.success(response)
-        this.$router.push('/findevents')
-      } catch (error) {
-        toast.error(error)
-      }
-    },
   }
 }
+const v$ = useVuelidate(rules, { event })
+
+// Called when the user attempts to update the event
+async function submitEventUpdate() {
+  const isValid = await v$.value.$validate()
+  // Form is invalid, do not proceed
+  if (!isValid) return
+
+  try {
+    const response = await updateEvent(route.params.id, event.value)
+    toast.success(response)
+    router.push('/findevents')
+  } catch (error) {
+    toast.error(error?.message || 'Error updating event')
+  }
+}
+
+// Deletes the event. It can only be deleted if it has no attendees.
+// F1: the old check compared the attendees array to 0 (attendees != 0), which only
+// worked by accident. It now checks the array length.
+async function submitDeleteEvent() {
+  try {
+    if (event.value.attendees && event.value.attendees.length !== 0) {
+      toast.info('Event can not be deleted since it has attendees.')
+      return
+    }
+    const response = await deleteEvent(route.params.id)
+    toast.success(response)
+    router.push('/findevents')
+  } catch (error) {
+    toast.error(error?.message || 'Error deleting event')
+  }
+}
+
+// F1: mounted() -> onMounted(). Loads the event, its attendees, and all services.
+onMounted(async () => {
+  try {
+    const [eventResponse, clientsResponse, servicesResponse] = await Promise.all([
+      getEventById(route.params.id),
+      getEventAttendees(route.params.id),
+      getServices()
+    ])
+    // format the date for the date input (YYYY-MM-DD)
+    eventResponse.date = new Date(eventResponse.date).toISOString().substring(0, 10)
+    event.value = eventResponse
+    clients.value = clientsResponse
+    services.value = servicesResponse
+  } catch (error) {
+    toast.error(error?.message || 'Error loading event data')
+  }
+})
 </script>
