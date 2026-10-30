@@ -55,6 +55,9 @@
 
       <span>
         Page {{ currentPage }} of {{ totalPages }}
+        <span class="block text-sm">
+          Showing {{ rows.length ? (currentPage - 1) * Math.max(1, pageSize) + 1 : 0 }}-{{ Math.min(currentPage * Math.max(1, pageSize), rows.length) }} of {{ rows.length }}
+        </span>
       </span>
 
       <button
@@ -93,8 +96,12 @@ const sortKey = ref('')
 const sortOrder = ref(1)
 
 function sortBy(key) {
-  if (sortKey.value === key) {
-    sortOrder.value *= -1
+  if (sortKey.value === key && sortOrder.value === -1) {
+    // F3: the third click restores the original input order.
+    sortKey.value = ''
+    sortOrder.value = 1
+  } else if (sortKey.value === key) {
+    sortOrder.value = -1
   } else {
     sortKey.value = key
     sortOrder.value = 1
