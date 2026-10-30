@@ -110,16 +110,19 @@
 </template>
 
 <script setup>
+// F1: Converted from Options API (export default with data, computed, mounted, methods) to <script setup>.
 import { computed, onMounted, ref } from 'vue'
 import { getEvents, searchEvents } from '../api/api'
 import { useApi } from '../composables/useApi'
 import DataTable from '../components/DataTable.vue'
+// F1: components option removed. Imported components are available in the template automatically.
 
 const eventColumns = [
   { key: 'name', label: 'Event Name' },
   { key: 'date', label: 'Event Date' },
   { key: 'address', label: 'Event Address' }
 ]
+// F1: data() fields -> ref()
 const searchBy = ref('')
 const name = ref('')
 const eventDate = ref('')
@@ -129,6 +132,7 @@ let submittedQuery = null
 const { data: events, loading, error, execute } = useApi(() =>
   submittedQuery ? searchEvents(submittedQuery) : getEvents()
 )
+// F1: computed option -> computed()
 const eventRows = computed(() =>
   (Array.isArray(events.value) ? events.value : []).map((event) => ({
     _id: event._id,
@@ -138,6 +142,7 @@ const eventRows = computed(() =>
   }))
 )
 
+// F1: methods -> plain functions
 function loadData() {
   searchBy.value = ''
   name.value = ''
@@ -168,5 +173,6 @@ function formatDate(value) {
   return `${month}/${day}/${year}`
 }
 
+// F1: mounted() -> onMounted()
 onMounted(loadData)
 </script>
