@@ -19,10 +19,11 @@
       </thead>
 
       <tbody>
-        <tr
-          v-for="(row, index) in paginatedRows"
-          :key="index"
-        >
+      <tr
+     v-for="(row, index) in paginatedRows"
+     :key="row._id ?? index"
+     class="cursor-pointer hover:bg-red-100"
+     @click="emit('row-click', row)"     >
           <td
             v-for="column in columns"
             :key="column.key"
@@ -70,7 +71,6 @@
 <script setup>
 // F3: Reusable DataTable using Vue 3 Composition API.
 // Supports dynamic columns, sorting, and pagination.
-
 import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
@@ -87,7 +87,7 @@ const props = defineProps({
     default: 10
   }
 })
-
+const emit = defineEmits(['row-click'])
 const currentPage = ref(1)
 const sortKey = ref('')
 const sortOrder = ref(1)
