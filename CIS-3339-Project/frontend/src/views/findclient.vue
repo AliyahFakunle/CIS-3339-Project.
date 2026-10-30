@@ -115,16 +115,19 @@
 </template>
 
 <script setup>
+// F1: Converted from Options API (export default with data, computed, mounted, methods) to <script setup>.
 import { computed, onMounted, ref } from 'vue'
 import { getClients, searchClients } from '../api/api'
 import { useApi } from '../composables/useApi'
 import DataTable from '../components/DataTable.vue'
+// F1: components option removed. Imported components are available in the template automatically.
 
 const clientColumns = [
   { key: 'name', label: 'Name' },
   { key: 'phone', label: 'Phone number' },
   { key: 'city', label: 'City' }
 ]
+// F1: data() fields -> ref()
 const searchBy = ref('')
 const firstName = ref('')
 const lastName = ref('')
@@ -135,6 +138,7 @@ let submittedQuery = null
 const { data: clients, loading, error, execute } = useApi(() =>
   submittedQuery ? searchClients(submittedQuery) : getClients()
 )
+// F1: computed option -> computed()
 const clientRows = computed(() =>
   (Array.isArray(clients.value) ? clients.value : []).map((client) => ({
     _id: client._id,
@@ -144,6 +148,7 @@ const clientRows = computed(() =>
   }))
 )
 
+// F1: methods -> plain functions
 function loadData() {
   searchBy.value = ''
   firstName.value = ''
@@ -168,5 +173,6 @@ function handleSubmitForm() {
   return execute()
 }
 
+// F1: mounted() -> onMounted()
 onMounted(loadData)
 </script>
