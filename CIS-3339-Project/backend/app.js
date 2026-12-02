@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const morgan = require('morgan');
 
 const cors = require('cors');
+const createCorsOptions = require('./config/cors');
 // allow using a .env file
 require('dotenv').config(); //require the dotenv
 
@@ -13,11 +14,8 @@ require('dotenv').config(); //require the dotenv
 const app = express();
 
 // add cors header to the server
-app.use(
-  cors({
-    origin: '*'
-  })
-);
+// S1: use the configured frontend origin instead of a wildcard.
+app.use(cors(createCorsOptions()));
 
 // suppress mongoose warning to prepare for new version
 mongoose.set('strictQuery', false);
