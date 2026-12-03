@@ -5,9 +5,9 @@ package-lock.json
 
 
 # local env file
-# .env
-# .env.local
-# .env.*.local
+.env
+.env.*
+!.env.example
 
 # Log files
 npm-debug.log*
