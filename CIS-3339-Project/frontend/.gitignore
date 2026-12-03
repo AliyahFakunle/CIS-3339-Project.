@@ -23,3 +23,8 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Private environment configuration
+.env
+.env.local
+.env.*.local
