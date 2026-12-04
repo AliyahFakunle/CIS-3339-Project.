@@ -43,7 +43,7 @@ From the project directory:
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local
+cp -n .env.example .env.local
 ```
 
 Configure the backend API URL in `.env.local`:
@@ -75,39 +75,102 @@ npm run serve -- --host 127.0.0.1 --port 4173 --strictPort
 
 Open http://127.0.0.1:4173 in a browser.
 
-### Static Hosting (Netlify)
+### Live Deployment
 
-Configure the following deployment settings:
+- Frontend: https://cis3339-frontend.onrender.com
+- Backend: https://cis3339-backend.onrender.com
+- Health check: https://cis3339-backend.onrender.com/health
+- Database: MongoDB Atlas
+- Deployment branch: main
 
-- Base directory: CIS-3339-Project/frontend
-- Build command: npm run build
-- Publish directory: dist
-- NODE_VERSION: 22
-- VITE_ROOT_API: deployed backend HTTPS URL
+### Frontend Deployment (Render Static Site)
 
-The public/_redirects file is copied into the production
-directory and provides SPA routing fallback:
+| Setting | Value |
+|---|---|
+| Root directory | CIS-3339-Project/frontend |
+| Build command | npm install && npm run build |
+| Publish directory | dist |
+| NODE_VERSION | 22 |
+| VITE_ROOT_API | https://cis3339-backend.onrender.com |
 
-    /* /index.html 200
+Configure the following rule under Redirects/Rewrites:
 
-This allows nested routes such as /clientdetails/:id
-to load when refreshed directly.
+| Source | Destination | Action |
+|---|---|---|
+| /* | /index.html | Rewrite |
 
-For other static hosting providers, configure an equivalent
-fallback to index.html.
+This supports direct navigation and refreshing nested Vue Router
+routes without returning a 404 error.
 
-### Backend Integration
+The existing public/_redirects file remains available for
+optional Netlify hosting.
 
-The backend must be running and connected to MongoDB.
+### Backend Deployment (Render Web Service)
 
-Configure the Sprint 3 backend CORS_ORIGIN to match the
-frontend origin exactly.
+| Setting | Value |
+|---|---|
+| Runtime | Node.js |
+| Root directory | CIS-3339-Project/backend |
+| Build command | npm install |
+| Start command | npm start |
+| NODE_VERSION | 22 |
+| NODE_ENV | production |
+| PORT | 10000 |
 
-For local production preview:
+Configure these additional environment variables in Render:
+
+- MONGO_URL: private MongoDB Atlas connection string
+- JWT_SECRET: securely generated private signing secret
+- ORG_ID: organization identifier
+- CORS_ORIGIN: https://cis3339-frontend.onrender.com
+
+The CORS origin must match the frontend URL exactly,
+without a trailing slash.
+
+For local production preview, use:
 
     CORS_ORIGIN=http://127.0.0.1:4173
 
-For cloud deployment, use the deployed frontend HTTPS origin.
+### Remote Database Initialization
+
+MongoDB Atlas provides persistent remote database storage.
+
+To initialize a new demo database, configure the backend
+environment privately and follow the backend README:
+
+    cd backend
+    npm install
+    npm run db:init
+
+The deployed database has already been initialized.
+
+### Demo Accounts
+
+| Username | Password | Role |
+|---|---|---|
+| admin | admin | Editor |
+| user | user | Viewer |
+
+Editors can create and manage records. Viewers have read-only
+access. These credentials are for academic demonstration only.
+Use synthetic data and remove or restrict demo access after grading.
+
+### Testing Results
+
+- Frontend automated tests: 94 passed.
+- Backend automated tests: 166 passed.
+- Total automated tests: 260 passed.
+- Frontend production build: successful.
+- Backend dependency audit: zero vulnerabilities at verification.
+- Remote database health check: connected.
+- Both deployed demo accounts: login successful.
+- Role-based navigation: verified.
+- Nested client details page refresh: verified.
+
+### Hosting Limitations
+
+The Render free-tier backend may experience a cold start
+after inactivity. Allow the service to start before testing.
 
 ### Environment Security
 
